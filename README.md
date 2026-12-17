@@ -74,6 +74,7 @@ same tools and same prompt, migrated to a framework, with its own README and off
 | Folder | Framework |
 | --- | --- |
 | [`with-strands/`](with-strands/) | [Strands Agents](https://strandsagents.com) |
+| [`with-langgraph/`](with-langgraph/) | [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) (LangChain) |
 
 ## Options
 
