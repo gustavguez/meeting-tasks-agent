@@ -75,6 +75,7 @@ same tools and same prompt, migrated to a framework, with its own README and off
 | --- | --- |
 | [`with-strands/`](with-strands/) | [Strands Agents](https://strandsagents.com) |
 | [`with-langgraph/`](with-langgraph/) | [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) (LangChain) |
+| [`with-adk/`](with-adk/) | [Google ADK](https://google.github.io/adk-docs/), with Gemini |
 
 ## Options
 

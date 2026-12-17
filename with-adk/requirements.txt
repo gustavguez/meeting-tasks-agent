@@ -1,0 +1,2 @@
+google-adk>=2.17
+litellm>=1.114  # only for Claude / GPT
