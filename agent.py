@@ -1,20 +1,16 @@
 """An agent that turns messy notes into tasks, a daily plan and a calendar.
-No frameworks: an LLM, some tools and a loop.
+No frameworks: an LLM, some tools and a loop. Works with Anthropic or OpenAI.
 
 Usage:
-    export ANTHROPIC_API_KEY=...
+    export ANTHROPIC_API_KEY=...   # or OPENAI_API_KEY=...
     python agent.py
 """
 import json
-import os
-import urllib.error
-import urllib.request
 from datetime import date
 
+from providers import pick_provider
 from tools import FUNCTIONS, TOOLS
 
-API_URL = "https://api.anthropic.com/v1/messages"
-MODEL = os.environ.get("MODEL", "claude-sonnet-5-5")
 MAX_STEPS = 15  # safety brake: the loop never spins forever
 
 tokens = {"input": 0, "output": 0}
@@ -31,36 +27,7 @@ Rules:
 - Reply in the user's language, briefly, using a list when you show tasks."""
 
 
-# ---------- 1. Talking to the model: one HTTP POST ----------
-
-def call_llm(messages):
-    body = {
-        "model": MODEL,
-        "max_tokens": 1024,
-        "system": system_prompt(),  # rebuilt on every call: it always knows today's date
-        "tools": TOOLS,
-        "messages": messages,
-    }
-    request = urllib.request.Request(
-        API_URL,
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "content-type": "application/json",
-            "x-api-key": os.environ["ANTHROPIC_API_KEY"],
-            "anthropic-version": "2023-06-01",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request) as r:
-            response = json.load(r)
-    except urllib.error.HTTPError as e:
-        raise SystemExit(f"API error ({e.code}): {e.read().decode()}")
-    tokens["input"] += response["usage"]["input_tokens"]
-    tokens["output"] += response["usage"]["output_tokens"]
-    return response
-
-
-# ---------- 2. Running what the model asks for ----------
+# ---------- 1. Running what the model asks for ----------
 
 def execute(name, arguments):
     function = FUNCTIONS.get(name)
@@ -72,44 +39,40 @@ def execute(name, arguments):
         return f"Error running {name}: {e}"
 
 
-# ---------- 3. The agent loop ----------
+# ---------- 2. The agent loop: the same for every provider ----------
 
-def run_agent(messages, llm=call_llm):
+def run_agent(provider, history):
     for _ in range(MAX_STEPS):
-        response = llm(messages)                                     # think
-        messages.append({"role": "assistant", "content": response["content"]})
+        turn = provider.call(history, system_prompt())               # think
+        tokens["input"] += turn["input_tokens"]
+        tokens["output"] += turn["output_tokens"]
 
-        if response["stop_reason"] != "tool_use":                    # done
-            return "".join(b["text"] for b in response["content"] if b["type"] == "text")
+        if not turn["tool_calls"]:                                    # done
+            return turn["text"]
 
         results = []
-        for block in response["content"]:                            # act
-            if block["type"] == "tool_use":
-                print(f"  → {block['name']}({json.dumps(block['input'], ensure_ascii=False)})")
-                output = execute(block["name"], block["input"])
-                results.append({
-                    "type": "tool_result",
-                    "tool_use_id": block["id"],
-                    "content": output,
-                })
-        messages.append({"role": "user", "content": results})        # observe
+        for call in turn["tool_calls"]:                               # act
+            print(f"  → {call['name']}({json.dumps(call['input'], ensure_ascii=False)})")
+            results.append((call["id"], execute(call["name"], call["input"])))
+        provider.add_tool_results(history, results)                   # observe
 
     return "I stopped: hit the step limit before finishing."
 
 
-# ---------- 4. A terminal to chat ----------
+# ---------- 3. A terminal to chat ----------
 
 def main():
-    print(f"Task agent ({MODEL}). Type 'exit' to quit.")
-    messages = []  # short-term memory: the whole conversation
+    provider = pick_provider(TOOLS)
+    print(f"Task agent ({provider.name} · {provider.model}). Type 'exit' to quit.")
+    history = []  # short-term memory: the whole conversation, in the provider's format
     while True:
         text = input("\nYou: ").strip()
         if text.lower() in ("exit", "quit", "salir"):
             break
         if not text:
             continue
-        messages.append({"role": "user", "content": text})
-        print(f"\nAgent: {run_agent(messages)}")
+        provider.add_user_message(history, text)
+        print(f"\nAgent: {run_agent(provider, history)}")
         print(f"  (tokens so far: {tokens['input']} input / {tokens['output']} output)")
 
 

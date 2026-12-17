@@ -1,4 +1,6 @@
 __pycache__/
+*.pyc
 tasks.json
-tasks_test.json
+tasks_test*.json
 *.ics
+.env

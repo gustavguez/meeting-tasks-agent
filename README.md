@@ -4,6 +4,9 @@ An AI agent built from scratch, with no frameworks and no external dependencies:
 Give it messy meeting notes and it returns tasks with priority, due date and estimate,
 today's plan based on your available hours, and an `.ics` file for your calendar.
 
+Works with **Anthropic** (Messages API) or **OpenAI** (Responses API). The agent loop is the same
+for both; only a small adapter in `providers.py` changes.
+
 ## Quick start
 
 **1. Check Python.** You need Python 3.10 or newer. Nothing else to install.
@@ -19,20 +22,26 @@ git clone https://github.com/gustavguez/meeting-tasks-agent.git
 cd meeting-tasks-agent
 ```
 
-**3. Try it without an API key.** This runs the whole loop with a fake LLM, so it costs nothing.
+**3. Try it without an API key.** This runs the whole loop against both providers with scripted API responses, so it costs nothing.
 
 ```bash
 python3 test_offline.py
 ```
 
-You should see the four tool calls and, at the end, `OK: 4 turns, 4 different tools, ...`.
+You should see the four tool calls for each provider and, at the end, `OK: same loop, 2 providers. ...`.
 
-**4. Set your API key.** Get one at [console.anthropic.com](https://console.anthropic.com).
+**4. Set your API key.** Use one of the two: get an Anthropic key at
+[console.anthropic.com](https://console.anthropic.com) or an OpenAI key at
+[platform.openai.com](https://platform.openai.com).
 
 ```bash
-export ANTHROPIC_API_KEY="your-key"      # macOS / Linux
-# $env:ANTHROPIC_API_KEY="your-key"      # Windows PowerShell
+export ANTHROPIC_API_KEY="your-key"      # macOS / Linux, Anthropic
+export OPENAI_API_KEY="your-key"         # macOS / Linux, OpenAI
+# $env:OPENAI_API_KEY="your-key"         # Windows PowerShell
 ```
+
+The agent uses the provider whose key is set. If you set both, it uses Anthropic unless you add
+`PROVIDER=openai`. The first line it prints tells you which provider and model it is using.
 
 **5. Run the agent.**
 
@@ -61,8 +70,13 @@ To start over, delete `tasks.json`.
 
 | Variable | What it does | Default |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | Your API key (required for `agent.py`) | none |
-| `MODEL` | Model to use, e.g. `MODEL=model-name python3 agent.py` | `claude-sonnet-5-5` |
+| `ANTHROPIC_API_KEY` | Anthropic API key | none |
+| `OPENAI_API_KEY` | OpenAI API key | none |
+| `PROVIDER` | `anthropic` or `openai` | the one whose key is set (Anthropic first) |
+| `MODEL` | Model to use, e.g. `MODEL=gpt-6.2-astra python3 agent.py` | `claude-sonnet-5-5` / `gpt-6.2-sol` |
+
+With OpenAI the agent uses the Responses API, because recent OpenAI models only support
+tool calling there.
 
 The agent replies in the user's language, so you can talk to it in Spanish or English.
 
@@ -82,8 +96,9 @@ The agent replies in the user's language, so you can talk to it in Spanish or En
 ```text
 meeting-tasks-agent/
 ├── tools.py          # 6 functions + their JSON Schema
-├── agent.py          # LLM call + agent loop + terminal
-├── test_offline.py   # offline test with a fake LLM
+├── providers.py      # Anthropic and OpenAI adapters: the only code that knows the API
+├── agent.py          # system prompt + agent loop + terminal
+├── test_offline.py   # offline test, both providers, scripted API responses
 └── notes/
     └── meeting.md    # sample notes
 ```
