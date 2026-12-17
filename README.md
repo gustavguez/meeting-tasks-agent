@@ -66,6 +66,15 @@ Then try things like `what's overdue?`, `the SSL task is blocked, the provider i
 To use your own notes, drop any `.md` or `.txt` file into `notes/` and ask the agent to read it.
 To start over, delete `tasks.json`.
 
+## The same agent on frameworks
+
+The root of this repo is the version built from scratch. Each folder below is the same agent,
+same tools and same prompt, migrated to a framework, with its own README and offline test:
+
+| Folder | Framework |
+| --- | --- |
+| [`with-strands/`](with-strands/) | [Strands Agents](https://strandsagents.com) |
+
 ## Options
 
 | Variable | What it does | Default |
